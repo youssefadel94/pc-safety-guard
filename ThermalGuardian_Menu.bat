@@ -40,23 +40,55 @@ if '%errorlevel%' NEQ '0' (
 :MainMenu
 cls
 color 0B
+
+:: Read current protection mode from config
+set "CurrentMode=Unknown"
+set "ConfigFile=%~dp0System\guardian_config.json"
+if exist "%ConfigFile%" (
+    for /f "tokens=2 delims=:," %%a in ('findstr /i "ProtectionMode" "%ConfigFile%"') do (
+        set "RawMode=%%~a"
+    )
+    :: Clean up whitespace and quotes
+    for /f "tokens=*" %%b in ("!RawMode!") do set "RawMode=%%~b"
+    set "RawMode=!RawMode:"=!"
+    set "RawMode=!RawMode: =!"
+    set "CurrentMode=!RawMode!"
+)
+
+if /i "!CurrentMode!"=="Aggressive" (
+    set "ModeColor=0C"
+    set "ModeLabel=!! AGGRESSIVE - BAG PROTECTION ON !!"
+) else (
+    set "ModeColor=0B"
+    set "ModeLabel=Normal"
+)
+
 echo ====================================================
 echo           THERMAL GUARDIAN CONTROL PANEL
 echo ====================================================
+echo.
+if /i "!CurrentMode!"=="Aggressive" (
+    color 0C
+    echo   Mode: [!ModeLabel!]
+) else (
+    echo   Mode: [!ModeLabel!]
+)
 echo.
 echo  [1] Start Protection (Install / Repair)
 echo  [2] View Live Log (Monitor Temp)
 echo  [3] Debug Sensors (Use if log empty)
 echo  [4] Stop Protection (Uninstall Service)
-echo  [5] Exit
+echo  [5] Toggle Protection Mode (Normal / Aggressive)
+echo  [6] Exit
 echo.
-set /p choice=">>> Select option (1-5): "
+set /p choice=">>> Select option (1-6): "
 
 if "%choice%"=="1" goto Install
 if "%choice%"=="2" goto ViewLog
 if "%choice%"=="3" goto Debug
 if "%choice%"=="4" goto Uninstall
-if "%choice%"=="5" exit
+if "%choice%"=="5" goto ToggleMode
+if "%choice%"=="6" exit
 goto MainMenu
 
 :Install
@@ -124,6 +156,59 @@ if not exist "System\DEBUG_MY_SENSORS.ps1" (
     goto MainMenu
 )
 PowerShell -NoProfile -ExecutionPolicy Bypass -File "%~dp0System\DEBUG_MY_SENSORS.ps1"
+echo.
+pause
+goto MainMenu
+
+:ToggleMode
+cls
+echo ====================================================
+echo        PROTECTION MODE CONFIGURATION
+echo ====================================================
+echo.
+echo  Current Mode: !CurrentMode!
+echo.
+echo  [N] Normal Mode
+echo      - Threshold: 90C, Check every 10s
+echo      - Bag detection at 75C on battery
+echo      - Sleep on overheat
+echo.
+echo  [A] Aggressive Mode (RECOMMENDED for laptops)
+echo      - Threshold: 80C, Check every 5s
+echo      - Bag detection at 60C on battery
+echo      - Lid-close detection + temp spike detection
+echo      - HIBERNATE on bag detection (prevents wake from bumps)
+echo      - Designed for your exact scenario: close lid, bag, cook
+echo.
+set /p modeChoice=">>> Select mode (N/A): "
+
+if /i "%modeChoice%"=="N" (
+    set "NewMode=Normal"
+) else if /i "%modeChoice%"=="A" (
+    set "NewMode=Aggressive"
+) else (
+    echo Invalid choice.
+    timeout /t 2 >nul
+    goto MainMenu
+)
+
+echo.
+echo Applying %NewMode% mode...
+
+:: Write updated config using PowerShell (cleanest JSON handling)
+PowerShell -NoProfile -ExecutionPolicy Bypass -Command ^
+    "$cfg = Get-Content '%ConfigFile%' -Raw | ConvertFrom-Json; $cfg.ProtectionMode = '%NewMode%'; $cfg | ConvertTo-Json | Set-Content '%ConfigFile%' -Encoding UTF8"
+
+if %errorlevel% NEQ 0 (
+    echo [ERROR] Failed to update config file.
+    pause
+    goto MainMenu
+)
+
+echo.
+echo [SUCCESS] Protection mode set to: %NewMode%
+echo.
+echo NOTE: Restart protection (option 1) for changes to take effect.
 echo.
 pause
 goto MainMenu

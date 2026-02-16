@@ -1,0 +1,11 @@
+{
+    "ProtectionMode": "Aggressive",
+    "ThresholdNormal": 90,
+    "ThresholdAggressive": 80,
+    "BagDetectionTempAggressive": 60,
+    "BagDetectionTempNormal": 75,
+    "CheckIntervalNormal": 10,
+    "CheckIntervalAggressive": 8,
+    "SpikeDegreesPerMinute": 8,
+    "ForceHibernateInBag": true
+}

@@ -1,32 +1,77 @@
 <#
 .SYNOPSIS
     Thermal Guardian Premium - Hardware Protection Utility
-    v1.3 - Fully Documented & Audited Edition
+    v2.0 - Aggressive Bag Protection Edition
 
 .DESCRIPTION
     This script monitors the system's thermal sensors and automatically puts the computer 
-    into a suspended state (Sleep) if a user-defined temperature threshold is exceeded.
-    It includes persistent logging, instance locking, and multi-sensor support.
+    into a suspended state (Sleep/Hibernate) if a temperature threshold is exceeded.
+    
+    TWO PROTECTION MODES:
+    - Normal:     90C threshold, 10s polling, sleep on overheat.
+    - Aggressive:  80C threshold, 5s polling, lid-close detection,
+                   temperature spike detection, hibernate-in-bag (harder to wake).
+    
+    Aggressive mode is designed for the exact scenario where you close your laptop lid,
+    unplug it, throw it in a bag, and it stays awake cooking itself.
 
 .NOTES
     Author: Antigravity AI
-    Version: 1.3
+    Version: 2.0
     Date: 2026-02-16
     Requires: Administrative Privileges for most thermal sensors.
 
 .EXAMPLE
     .\thermal_guardian.ps1
-    Starts the monitor with default settings (90C threshold, 10s check interval).
+    Starts the monitor using the mode from guardian_config.json (default: Aggressive).
 #>
 
 # --- CONFIGURATION & CONSTANTS ---
-$Threshold = 90           
-$CheckInterval = 10       
+$ConfigFile = Join-Path $PSScriptRoot "guardian_config.json"
 $MaxLogSizeBytes = 1MB     # Log rotation trigger
+
+# Load config (with safe defaults if file missing/corrupt)
+$DefaultConfig = @{
+    ProtectionMode            = "Aggressive"
+    ThresholdNormal           = 90
+    ThresholdAggressive       = 80
+    BagDetectionTempNormal    = 75
+    BagDetectionTempAggressive = 60
+    CheckIntervalNormal       = 10
+    CheckIntervalAggressive   = 5
+    SpikeDegreesPerMinute     = 8
+    ForceHibernateInBag       = $true
+}
+
+try {
+    if (Test-Path $ConfigFile) {
+        $jsonConfig = Get-Content $ConfigFile -Raw | ConvertFrom-Json
+        $Config = @{}
+        foreach ($key in $DefaultConfig.Keys) {
+            $val = $jsonConfig.PSObject.Properties[$key]
+            $Config[$key] = if ($val) { $val.Value } else { $DefaultConfig[$key] }
+        }
+    } else {
+        $Config = $DefaultConfig.Clone()
+    }
+} catch {
+    $Config = $DefaultConfig.Clone()
+}
+
+# Apply mode-specific settings
+$IsAggressive = ($Config.ProtectionMode -eq "Aggressive")
+$Threshold    = if ($IsAggressive) { $Config.ThresholdAggressive } else { $Config.ThresholdNormal }
+$CheckInterval = if ($IsAggressive) { $Config.CheckIntervalAggressive } else { $Config.CheckIntervalNormal }
+$BagDetectionTemp = if ($IsAggressive) { $Config.BagDetectionTempAggressive } else { $Config.BagDetectionTempNormal }
+$SpikeThreshold = $Config.SpikeDegreesPerMinute
+$ForceHibernateInBag = $Config.ForceHibernateInBag
 
 # File paths for runtime data
 $LogFile  = Join-Path $PSScriptRoot "thermal_guardian_log.txt"
 $LockFile = Join-Path $PSScriptRoot "guardian.lock"
+
+# Temperature history for spike detection (stores last 6 readings = ~1 min at 10s intervals)
+$global:TempHistory = @()
 
 # --- CORE LOGIC FUNCTIONS ---
 
@@ -182,10 +227,17 @@ $PID | Out-File $LockFile
 # Write an immediate entry to confirm the script is actually running.
 # The 'Out-File -Append' forces a disk write.
 Write-Log "===================================================="
-Write-Log "Thermal Guardian v1.3 - Bootstrapping Service"
+Write-Log "Thermal Guardian v2.0 - Bootstrapping Service"
 Write-Log "Process ID: $PID"
+$modeLabel = if ($IsAggressive) { "AGGRESSIVE (Bag Protection ON)" } else { "Normal" }
+Write-Log "Protection Mode: $modeLabel"
 Write-Log "Target Threshold: $Threshold Celsius"
+Write-Log "Bag Detection Temp: $BagDetectionTemp Celsius (on battery)"
 Write-Log "Polling Frequency: Every $CheckInterval seconds"
+if ($IsAggressive) {
+    Write-Log "Spike Detection: Enabled (trigger at +$($SpikeThreshold)C/min)"
+    Write-Log "Hibernate in Bag: $(if ($ForceHibernateInBag) { 'YES (harder to accidentally wake)' } else { 'No (using Sleep)' })"
+}
 
 # Ensure Sleep capabilities are loaded
 try { 
@@ -262,22 +314,109 @@ try {
                 Write-Log "HEARTBEAT: System temperature is $currentTemp C (Sensor: $($sensorData.Method))" "INFO"
             }
 
-            # --- NEW SAFETY FEATURE: Lid Closed + Unplugged = SLEEP ---
-            # This prevents the laptop from waking up in a bag and overheating.
+            # --- BAG PROTECTION SYSTEM ---
+            # Detects: lid closed + on battery + warm = laptop trapped in bag
+            # Your exact scenario: close lid, unplug, toss in bag, laptop stays awake & cooks
             try {
                 $powerStatus = Get-CimInstance -ClassName Win32_Battery -ErrorAction SilentlyContinue
+                $isOnBattery = ($powerStatus -and $powerStatus.BatteryStatus -eq 1)
                 
-                # Simple Check: Is AC Power Offline? (BatteryStatus 1 = Discharging)
-                # If the temp is already high (> Threshold - 15) AND we are on Battery, force sleep.
-                if ($powerStatus -and ($powerStatus.BatteryStatus -eq 1) -and ($currentTemp -ge ($Threshold - 15))) {
-                     Write-Log "CRITICAL: 'Wake in Bag' Detected! (On Battery + High Temp $currentTemp C). Forcing Sleep." "CRITICAL"
-                     [System.Windows.Forms.Application]::SetSuspendState([System.Windows.Forms.PowerState]::Suspend, $true, $false)
-                     Start-Sleep -Seconds 60
-                     continue
+                # Detect lid state via power settings (works on most laptops)
+                $lidClosed = $false
+                try {
+                    $lidSwitch = Get-CimInstance -Namespace root/wmi -ClassName MSPower_DeviceWakeEnable -ErrorAction SilentlyContinue
+                    # Alternative: check if no monitors are active (strong lid-closed signal)
+                    $activeDisplays = @(Get-CimInstance -Namespace root/wmi -ClassName WmiMonitorBasicDisplayParams -ErrorAction SilentlyContinue)
+                    if ($activeDisplays.Count -eq 0) { $lidClosed = $true }
+                } catch {}
+                # Fallback lid detection: if display is off, lid is likely closed
+                if (-not $lidClosed) {
+                    try {
+                        Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public class DisplayHelper {
+    [DllImport("user32.dll")] public static extern IntPtr MonitorFromPoint(POINT pt, uint dwFlags);
+    [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X; public int Y; }
+    public static bool IsDisplayOff() {
+        // MONITOR_DEFAULTTONULL = 0: returns null if no monitor at point
+        IntPtr hMon = MonitorFromPoint(new POINT { X = 0, Y = 0 }, 0);
+        return hMon == IntPtr.Zero;
+    }
+}
+"@ -ErrorAction SilentlyContinue
+                        $lidClosed = [DisplayHelper]::IsDisplayOff()
+                    } catch {}
+                }
+
+                # SPIKE DETECTION: Temperature rising too fast = trapped in enclosed space
+                $isSpiking = $false
+                if ($global:TempHistory.Count -ge 2) {
+                    $oldestTemp = $global:TempHistory[0]
+                    $elapsedReadings = $global:TempHistory.Count
+                    $elapsedSeconds = $elapsedReadings * $CheckInterval
+                    $degPerMin = (($currentTemp - $oldestTemp) / $elapsedSeconds) * 60
+                    if ($degPerMin -ge $SpikeThreshold) {
+                        $isSpiking = $true
+                        Write-Log "SPIKE DETECTED: Temperature rising at $([math]::Round($degPerMin, 1)) C/min" "WARN"
+                    }
+                }
+
+                # --- DECISION MATRIX ---
+                $bagDetected = $false
+                $reason = ""
+
+                # Scenario 1 (YOUR SCENARIO): On battery + hot enough
+                if ($isOnBattery -and ($currentTemp -ge $BagDetectionTemp)) {
+                    $bagDetected = $true
+                    $reason = "On Battery + Temp $currentTemp C >= $BagDetectionTemp C"
+                }
+                # Scenario 2: Lid closed + on battery (aggressive mode only)
+                if ($IsAggressive -and $lidClosed -and $isOnBattery -and ($currentTemp -ge ($BagDetectionTemp - 10))) {
+                    $bagDetected = $true
+                    $reason = "Lid Closed + On Battery + Temp $currentTemp C"
+                }
+                # Scenario 3: Rapid temperature spike on battery (something is very wrong)
+                if ($isOnBattery -and $isSpiking) {
+                    $bagDetected = $true
+                    $reason = "Rapid Temp Spike on Battery (+$([math]::Round($degPerMin, 1)) C/min)"
+                }
+
+                if ($bagDetected) {
+                    Write-Log "CRITICAL: BAG OVERHEAT DETECTED! ($reason). Emergency shutdown!" "CRITICAL"
+                    
+                    if ($ForceHibernateInBag) {
+                        # HIBERNATE is much harder to accidentally wake than Sleep.
+                        # In a bag, sleep can be woken by mouse jiggle, keyboard press, etc.
+                        # Hibernate writes RAM to disk and fully powers off - requires power button to wake.
+                        Write-Log "Using HIBERNATE (prevents accidental wake in bag)." "CRITICAL"
+                        
+                        # Ensure hibernate is enabled on this system
+                        & powercfg /hibernate on 2>$null
+                        
+                        [System.Windows.Forms.Application]::SetSuspendState(
+                            [System.Windows.Forms.PowerState]::Hibernate, $true, $false
+                        )
+                    } else {
+                        Write-Log "Forcing SLEEP (force=true to override apps)." "CRITICAL"
+                        [System.Windows.Forms.Application]::SetSuspendState(
+                            [System.Windows.Forms.PowerState]::Suspend, $true, $false
+                        )
+                    }
+                    Start-Sleep -Seconds 120  # Buffer after wake
+                    $global:TempHistory = @()  # Reset spike tracker
+                    continue
                 }
             } catch {}
             
-            # --- END SAFETY FEATURE ---
+            # Track temperature history for spike detection (rolling window ~1 minute)
+            $maxHistorySize = [math]::Ceiling(60 / $CheckInterval)
+            $global:TempHistory += $currentTemp
+            if ($global:TempHistory.Count -gt $maxHistorySize) {
+                $global:TempHistory = $global:TempHistory[($global:TempHistory.Count - $maxHistorySize)..($global:TempHistory.Count - 1)]
+            }
+            
+            # --- END BAG PROTECTION SYSTEM ---
 
             # Visual feedback for high but not yet critical temp
             if ($currentTemp -ge ($Threshold - 5)) {
