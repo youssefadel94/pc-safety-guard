@@ -1,0 +1,16 @@
+﻿[2026-02-16 20:59:45] [INFO] ====================================================
+[2026-02-16 20:59:45] [INFO] Thermal Guardian v1.3 - Bootstrapping Service
+[2026-02-16 20:59:45] [INFO] Process ID: 39252
+[2026-02-16 20:59:45] [INFO] Target Threshold: 85 Celsius
+[2026-02-16 20:59:45] [INFO] Polling Frequency: Every 10 seconds
+[2026-02-16 20:59:50] [ERROR] Sensor Error: Unable to read thermal data. Ensure OpenHardwareMonitor is running.
+[2026-02-16 21:00:10] [INFO] INITIAL CHECK: System temperature is 46 C (Sensor: OpenHardwareMonitor)
+[2026-02-16 21:00:52] [ERROR] Sensor Error: Unable to read thermal data. Ensure OpenHardwareMonitor is running.
+[2026-02-16 21:01:13] [ERROR] Sensor Error: Unable to read thermal data. Ensure OpenHardwareMonitor is running.
+[2026-02-16 21:01:33] [ERROR] Sensor Error: Unable to read thermal data. Ensure OpenHardwareMonitor is running.
+[2026-02-16 21:01:53] [ERROR] Sensor Error: Unable to read thermal data. Ensure OpenHardwareMonitor is running.
+[2026-02-16 21:02:24] [ERROR] Sensor Error: Unable to read thermal data. Ensure OpenHardwareMonitor is running.
+[2026-02-16 21:02:44] [INFO] HEARTBEAT: System temperature is 48 C (Sensor: OpenHardwareMonitor)
+[2026-02-16 21:02:55] [ERROR] Sensor Error: Unable to read thermal data. Ensure OpenHardwareMonitor is running.
+[2026-02-16 21:03:15] [ERROR] Sensor Error: Unable to read thermal data. Ensure OpenHardwareMonitor is running.
+[2026-02-16 21:03:35] [ERROR] Sensor Error: Unable to read thermal data. Ensure OpenHardwareMonitor is running.

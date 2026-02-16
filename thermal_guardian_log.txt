@@ -1,0 +1,124 @@
+﻿ 
+[2026-02-16 19:26:16] [INFO] ====================================================
+[2026-02-16 19:26:16] [INFO] Thermal Guardian v1.3 - Bootstrapping Service
+[2026-02-16 19:26:16] [INFO] Process ID: 57188
+[2026-02-16 19:26:16] [INFO] Target Threshold: 85 Celsius
+[2026-02-16 19:26:16] [INFO] Polling Frequency: Every 10 seconds
+[2026-02-16 19:26:16] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 19:26:57] [INFO] ====================================================
+[2026-02-16 19:26:57] [INFO] Thermal Guardian v1.3 - Bootstrapping Service
+[2026-02-16 19:26:57] [INFO] Process ID: 56124
+[2026-02-16 19:26:57] [INFO] Target Threshold: 85 Celsius
+[2026-02-16 19:26:57] [INFO] Polling Frequency: Every 10 seconds
+[2026-02-16 19:26:57] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 19:27:06] [INFO] ====================================================
+[2026-02-16 19:27:06] [INFO] Thermal Guardian v1.3 - Bootstrapping Service
+[2026-02-16 19:27:06] [INFO] Process ID: 59784
+[2026-02-16 19:27:06] [INFO] Target Threshold: 85 Celsius
+[2026-02-16 19:27:06] [INFO] Polling Frequency: Every 10 seconds
+[2026-02-16 19:27:06] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 19:29:10] [INFO] ====================================================
+[2026-02-16 19:29:10] [INFO] Thermal Guardian v1.3 - Bootstrapping Service
+[2026-02-16 19:29:10] [INFO] Process ID: 25116
+[2026-02-16 19:29:10] [INFO] Target Threshold: 85 Celsius
+[2026-02-16 19:29:10] [INFO] Polling Frequency: Every 10 seconds
+[2026-02-16 19:29:10] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 19:30:10] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 19:32:27] [INFO] ====================================================
+[2026-02-16 19:32:27] [INFO] Thermal Guardian v1.3 - Bootstrapping Service
+[2026-02-16 19:32:27] [INFO] Process ID: 35948
+[2026-02-16 19:32:27] [INFO] Target Threshold: 85 Celsius
+[2026-02-16 19:32:27] [INFO] Polling Frequency: Every 10 seconds
+[2026-02-16 19:32:28] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 19:33:28] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 19:34:28] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 19:34:56] [INFO] ====================================================
+[2026-02-16 19:34:56] [INFO] Thermal Guardian v1.3 - Bootstrapping Service
+[2026-02-16 19:34:56] [INFO] Process ID: 27372
+[2026-02-16 19:34:56] [INFO] Target Threshold: 85 Celsius
+[2026-02-16 19:34:56] [INFO] Polling Frequency: Every 10 seconds
+[2026-02-16 19:34:56] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 19:35:39] [INFO] ====================================================
+[2026-02-16 19:35:39] [INFO] Thermal Guardian v1.3 - Bootstrapping Service
+[2026-02-16 19:35:39] [INFO] Process ID: 62936
+[2026-02-16 19:35:39] [INFO] Target Threshold: 85 Celsius
+[2026-02-16 19:35:39] [INFO] Polling Frequency: Every 10 seconds
+[2026-02-16 19:35:39] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 19:42:53] [INFO] ====================================================
+[2026-02-16 19:42:53] [INFO] Thermal Guardian v1.3 - Bootstrapping Service
+[2026-02-16 19:42:53] [INFO] Process ID: 56728
+[2026-02-16 19:42:53] [INFO] Target Threshold: 85 Celsius
+[2026-02-16 19:42:53] [INFO] Polling Frequency: Every 10 seconds
+[2026-02-16 19:42:53] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 19:43:17] [INFO] ====================================================
+[2026-02-16 19:43:17] [INFO] Thermal Guardian v1.3 - Bootstrapping Service
+[2026-02-16 19:43:17] [INFO] Process ID: 10828
+[2026-02-16 19:43:17] [INFO] Target Threshold: 85 Celsius
+[2026-02-16 19:43:17] [INFO] Polling Frequency: Every 10 seconds
+[2026-02-16 19:43:17] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 19:44:17] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 19:45:21] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 19:46:22] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 19:47:22] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 19:48:22] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 19:49:22] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 19:50:22] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 19:51:23] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 19:52:23] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 19:53:23] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 19:54:23] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 19:55:23] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 19:56:23] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 19:57:24] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 19:58:24] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 19:59:24] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:00:24] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:01:29] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:02:29] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:03:29] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:04:30] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:05:30] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:06:30] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:07:30] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:08:30] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:09:30] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:10:31] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:11:31] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:12:31] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:13:31] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:14:32] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:15:32] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:16:32] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:17:37] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:18:38] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:19:38] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:20:38] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:21:38] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:22:39] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:23:39] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:24:39] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:25:39] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:26:40] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:27:40] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:28:40] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:29:40] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:30:41] [INFO] INITIAL CHECK: System temperature is 45 C (Sensor: OpenHardwareMonitor)
+[2026-02-16 20:31:01] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:32:11] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:33:12] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:34:16] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:35:17] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:36:17] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:37:17] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:38:17] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:39:17] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:40:17] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:41:18] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:42:18] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:43:28] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:44:28] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:45:28] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:46:39] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:47:39] [INFO] HEARTBEAT: System temperature is 48 C (Sensor: OpenHardwareMonitor)
+[2026-02-16 20:47:49] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
+[2026-02-16 20:48:49] [ERROR] Sensor Error: Unable to read thermal data. Ensure script is running as Administrator.
