@@ -73,6 +73,13 @@ $LockFile = Join-Path $PSScriptRoot "guardian.lock"
 # Temperature history for spike detection (stores last 6 readings = ~1 min at 10s intervals)
 $global:TempHistory = @()
 
+# Last-known-good temperature cache (handles OHM WMI flakiness)
+$global:LastGoodTemp = $null
+$global:LastGoodTime = [datetime]::MinValue
+$global:LastGoodMethod = $null
+$global:SensorErrorCount = 0
+$CacheMaxAgeSec = 120  # Trust cached temp for up to 2 minutes
+
 # --- CORE LOGIC FUNCTIONS ---
 
 <#
@@ -171,32 +178,37 @@ function Get-Temperature {
 
     # Method 4: OpenHardwareMonitor / LibreHardwareMonitor (The "Nuclear Option")
     # If the user has OHM running, we can read from its WMI bridge.
-    try {
-        $ohmSensors = Get-CimInstance -Namespace root/OpenHardwareMonitor -ClassName Sensor -ErrorAction SilentlyContinue
-        if ($ohmSensors) {
-            # SMART FILTER: Prioritize CPU/Package sensors. Fall back to all sensors if no CPU found.
-            $cpuTemps = $ohmSensors | Where-Object { 
-                $_.SensorType -eq 'Temperature' -and 
-                ($_.Name -match 'CPU|Core|Package|Tctl|Tdie|CCD') 
-            } | Select-Object -ExpandProperty Value
-            
-            $allTemps = if ($cpuTemps) { $cpuTemps } else {
-                $ohmSensors | Where-Object { $_.SensorType -eq 'Temperature' } | Select-Object -ExpandProperty Value
-            }
-            
-            if ($allTemps) {
-                # Get the highest CPU temperature (or highest system temp as fallback)
-                $maxTemp = ($allTemps | Measure-Object -Maximum).Maximum
+    # OHM's WMI provider is known to be flaky — retry once on failure.
+    for ($ohmAttempt = 1; $ohmAttempt -le 2; $ohmAttempt++) {
+        try {
+            $ohmSensors = Get-CimInstance -Namespace root/OpenHardwareMonitor -ClassName Sensor -ErrorAction SilentlyContinue
+            if ($ohmSensors) {
+                # SMART FILTER: Prioritize CPU/Package sensors. Fall back to all sensors if no CPU found.
+                $cpuTemps = $ohmSensors | Where-Object { 
+                    $_.SensorType -eq 'Temperature' -and 
+                    ($_.Name -match 'CPU|Core|Package|Tctl|Tdie|CCD') 
+                } | Select-Object -ExpandProperty Value
                 
-                # Filter out obvious bugs (0C or unrealistic >150C)
-                if ($maxTemp -gt 0 -and $maxTemp -lt 150) {
-                    $result.Temp = $maxTemp
-                    $result.Method = "OpenHardwareMonitor"
-                    return $result
+                $allTemps = if ($cpuTemps) { $cpuTemps } else {
+                    $ohmSensors | Where-Object { $_.SensorType -eq 'Temperature' } | Select-Object -ExpandProperty Value
+                }
+                
+                if ($allTemps) {
+                    # Get the highest CPU temperature (or highest system temp as fallback)
+                    $maxTemp = ($allTemps | Measure-Object -Maximum).Maximum
+                    
+                    # Filter out obvious bugs (0C or unrealistic >150C)
+                    if ($maxTemp -gt 0 -and $maxTemp -lt 150) {
+                        $result.Temp = $maxTemp
+                        $result.Method = "OpenHardwareMonitor"
+                        return $result
+                    }
                 }
             }
-        }
-    } catch {}
+        } catch {}
+        # Brief pause before retry — gives OHM's WMI provider time to respond
+        if ($ohmAttempt -lt 2) { Start-Sleep -Milliseconds 500 }
+    }
 
     return $result
 }
@@ -301,38 +313,75 @@ try {
         $sensorData = Get-Temperature
         $currentTemp = $sensorData.Temp
         
+        # --- TEMPERATURE CACHE LOGIC ---
+        # OHM's WMI bridge is flaky and drops out intermittently.
+        # If we just read 46C and 8 seconds later get nothing, the temp didn't vanish.
+        # Use the last-known-good reading within a 2-minute staleness window.
         if ($null -ne $currentTemp) {
-            # Log the FIRST check immediately so the user knows it's working
-            if ($null -eq $global:IterCount) {
-                Write-Log "INITIAL CHECK: System temperature is $currentTemp C (Sensor: $($sensorData.Method))" "INFO"
-                $global:IterCount = 0
-            }
-
-            # Heartbeat: Log the current temperature once every minute (approx)
-            $global:IterCount = ($global:IterCount + 1) % 6
-            if ($global:IterCount -eq 0) {
-                Write-Log "HEARTBEAT: System temperature is $currentTemp C (Sensor: $($sensorData.Method))" "INFO"
-            }
-
-            # --- BAG PROTECTION SYSTEM ---
-            # Detects: lid closed + on battery + warm = laptop trapped in bag
-            # Your exact scenario: close lid, unplug, toss in bag, laptop stays awake & cooks
-            try {
-                $powerStatus = Get-CimInstance -ClassName Win32_Battery -ErrorAction SilentlyContinue
-                $isOnBattery = ($powerStatus -and $powerStatus.BatteryStatus -eq 1)
+            # Fresh reading — update cache
+            $global:LastGoodTemp = $currentTemp
+            $global:LastGoodTime = Get-Date
+            $global:LastGoodMethod = $sensorData.Method
+            $global:SensorErrorCount = 0
+        } else {
+            # Sensor failed — try to use cached value
+            $cacheAge = ((Get-Date) - $global:LastGoodTime).TotalSeconds
+            if ($global:LastGoodTemp -and $cacheAge -lt $CacheMaxAgeSec) {
+                $currentTemp = $global:LastGoodTemp
+                $sensorData = @{ Temp = $currentTemp; Method = "$($global:LastGoodMethod) [cached $([math]::Round($cacheAge))s ago]" }
                 
-                # Detect lid state via power settings (works on most laptops)
-                $lidClosed = $false
+                # Log cache usage sparingly (first time, then every 30s)
+                $global:SensorErrorCount++
+                if ($global:SensorErrorCount -eq 1) {
+                    Write-Log "Sensor hiccup: Using cached temp $currentTemp C ($([math]::Round($cacheAge))s old). OHM WMI bridge may be busy." "WARN"
+                } elseif ($global:SensorErrorCount % [math]::Ceiling(30 / $CheckInterval) -eq 0) {
+                    Write-Log "Sensor still unavailable ($([math]::Round($cacheAge))s). Using cached temp $currentTemp C." "WARN"
+                }
+            } else {
+                # Cache is stale or doesn't exist — this is a real error
+                $global:SensorErrorCount++
+                # Only log every 30 seconds instead of every cycle
+                if ($global:SensorErrorCount -eq 1 -or $global:SensorErrorCount % [math]::Ceiling(30 / $CheckInterval) -eq 0) {
+                    Ensure-OpenHardwareMonitor
+                    Write-Log "Sensor Error: Unable to read thermal data for $([math]::Round($cacheAge))s. Ensure OpenHardwareMonitor is running." "ERROR"
+                }
+                Start-Sleep -Seconds $CheckInterval
+                continue
+            }
+        }
+        # --- END CACHE LOGIC ---
+
+        # Log the FIRST check immediately so the user knows it's working
+        if ($null -eq $global:IterCount) {
+            Write-Log "INITIAL CHECK: System temperature is $currentTemp C (Sensor: $($sensorData.Method))" "INFO"
+            $global:IterCount = 0
+        }
+
+        # Heartbeat: Log the current temperature once every minute (approx)
+        $global:IterCount = ($global:IterCount + 1) % 6
+        if ($global:IterCount -eq 0) {
+            Write-Log "HEARTBEAT: System temperature is $currentTemp C (Sensor: $($sensorData.Method))" "INFO"
+        }
+
+        # --- BAG PROTECTION SYSTEM ---
+        # Detects: lid closed + on battery + warm = laptop trapped in bag
+        # Your exact scenario: close lid, unplug, toss in bag, laptop stays awake & cooks
+        try {
+            $powerStatus = Get-CimInstance -ClassName Win32_Battery -ErrorAction SilentlyContinue
+            $isOnBattery = ($powerStatus -and $powerStatus.BatteryStatus -eq 1)
+            
+            # Detect lid state via power settings (works on most laptops)
+            $lidClosed = $false
+            try {
+                $lidSwitch = Get-CimInstance -Namespace root/wmi -ClassName MSPower_DeviceWakeEnable -ErrorAction SilentlyContinue
+                # Alternative: check if no monitors are active (strong lid-closed signal)
+                $activeDisplays = @(Get-CimInstance -Namespace root/wmi -ClassName WmiMonitorBasicDisplayParams -ErrorAction SilentlyContinue)
+                if ($activeDisplays.Count -eq 0) { $lidClosed = $true }
+            } catch {}
+            # Fallback lid detection: if display is off, lid is likely closed
+            if (-not $lidClosed) {
                 try {
-                    $lidSwitch = Get-CimInstance -Namespace root/wmi -ClassName MSPower_DeviceWakeEnable -ErrorAction SilentlyContinue
-                    # Alternative: check if no monitors are active (strong lid-closed signal)
-                    $activeDisplays = @(Get-CimInstance -Namespace root/wmi -ClassName WmiMonitorBasicDisplayParams -ErrorAction SilentlyContinue)
-                    if ($activeDisplays.Count -eq 0) { $lidClosed = $true }
-                } catch {}
-                # Fallback lid detection: if display is off, lid is likely closed
-                if (-not $lidClosed) {
-                    try {
-                        Add-Type -TypeDefinition @"
+                    Add-Type -TypeDefinition @"
 using System;
 using System.Runtime.InteropServices;
 public class DisplayHelper {
@@ -345,101 +394,85 @@ public class DisplayHelper {
     }
 }
 "@ -ErrorAction SilentlyContinue
-                        $lidClosed = [DisplayHelper]::IsDisplayOff()
-                    } catch {}
-                }
-
-                # SPIKE DETECTION: Temperature rising too fast = trapped in enclosed space
-                $isSpiking = $false
-                if ($global:TempHistory.Count -ge 2) {
-                    $oldestTemp = $global:TempHistory[0]
-                    $elapsedReadings = $global:TempHistory.Count
-                    $elapsedSeconds = $elapsedReadings * $CheckInterval
-                    $degPerMin = (($currentTemp - $oldestTemp) / $elapsedSeconds) * 60
-                    if ($degPerMin -ge $SpikeThreshold) {
-                        $isSpiking = $true
-                        Write-Log "SPIKE DETECTED: Temperature rising at $([math]::Round($degPerMin, 1)) C/min" "WARN"
-                    }
-                }
-
-                # --- DECISION MATRIX ---
-                $bagDetected = $false
-                $reason = ""
-
-                # Scenario 1 (YOUR SCENARIO): On battery + hot enough
-                if ($isOnBattery -and ($currentTemp -ge $BagDetectionTemp)) {
-                    $bagDetected = $true
-                    $reason = "On Battery + Temp $currentTemp C >= $BagDetectionTemp C"
-                }
-                # Scenario 2: Lid closed + on battery (aggressive mode only)
-                if ($IsAggressive -and $lidClosed -and $isOnBattery -and ($currentTemp -ge ($BagDetectionTemp - 10))) {
-                    $bagDetected = $true
-                    $reason = "Lid Closed + On Battery + Temp $currentTemp C"
-                }
-                # Scenario 3: Rapid temperature spike on battery (something is very wrong)
-                if ($isOnBattery -and $isSpiking) {
-                    $bagDetected = $true
-                    $reason = "Rapid Temp Spike on Battery (+$([math]::Round($degPerMin, 1)) C/min)"
-                }
-
-                if ($bagDetected) {
-                    Write-Log "CRITICAL: BAG OVERHEAT DETECTED! ($reason). Emergency shutdown!" "CRITICAL"
-                    
-                    if ($ForceHibernateInBag) {
-                        # HIBERNATE is much harder to accidentally wake than Sleep.
-                        # In a bag, sleep can be woken by mouse jiggle, keyboard press, etc.
-                        # Hibernate writes RAM to disk and fully powers off - requires power button to wake.
-                        Write-Log "Using HIBERNATE (prevents accidental wake in bag)." "CRITICAL"
-                        
-                        # Ensure hibernate is enabled on this system
-                        & powercfg /hibernate on 2>$null
-                        
-                        [System.Windows.Forms.Application]::SetSuspendState(
-                            [System.Windows.Forms.PowerState]::Hibernate, $true, $false
-                        )
-                    } else {
-                        Write-Log "Forcing SLEEP (force=true to override apps)." "CRITICAL"
-                        [System.Windows.Forms.Application]::SetSuspendState(
-                            [System.Windows.Forms.PowerState]::Suspend, $true, $false
-                        )
-                    }
-                    Start-Sleep -Seconds 120  # Buffer after wake
-                    $global:TempHistory = @()  # Reset spike tracker
-                    continue
-                }
-            } catch {}
-            
-            # Track temperature history for spike detection (rolling window ~1 minute)
-            $maxHistorySize = [math]::Ceiling(60 / $CheckInterval)
-            $global:TempHistory += $currentTemp
-            if ($global:TempHistory.Count -gt $maxHistorySize) {
-                $global:TempHistory = $global:TempHistory[($global:TempHistory.Count - $maxHistorySize)..($global:TempHistory.Count - 1)]
-            }
-            
-            # --- END BAG PROTECTION SYSTEM ---
-
-            # Visual feedback for high but not yet critical temp
-            if ($currentTemp -ge ($Threshold - 5)) {
-                Write-Log "System Warming Up: Current temperature is $currentTemp C" "WARN"
+                    $lidClosed = [DisplayHelper]::IsDisplayOff()
+                } catch {}
             }
 
-            # Threshold Violation Logic
-            if ($currentTemp -ge $Threshold) {
-                Write-Log "CRITICAL: Hardware Overheat Detected! ($currentTemp C)" "CRITICAL"
-                Write-Log "Executing System Suspend to protect components..." "CRITICAL"
+            # SPIKE DETECTION: Temperature rising too fast = trapped in enclosed space
+            $isSpiking = $false
+            if ($global:TempHistory.Count -ge 2) {
+                $oldestTemp = $global:TempHistory[0]
+                $elapsedReadings = $global:TempHistory.Count
+                $elapsedSeconds = $elapsedReadings * $CheckInterval
+                $degPerMin = (($currentTemp - $oldestTemp) / $elapsedSeconds) * 60
+                if ($degPerMin -ge $SpikeThreshold) {
+                    $isSpiking = $true
+                    Write-Log "SPIKE DETECTED: Temperature rising at $([math]::Round($degPerMin, 1)) C/min" "WARN"
+                }
+            }
+
+            # --- DECISION MATRIX ---
+            $bagDetected = $false
+            $reason = ""
+
+            # Scenario 1 (YOUR SCENARIO): On battery + hot enough
+            if ($isOnBattery -and ($currentTemp -ge $BagDetectionTemp)) {
+                $bagDetected = $true
+                $reason = "On Battery + Temp $currentTemp C >= $BagDetectionTemp C"
+            }
+            # Scenario 2: Lid closed + on battery (aggressive mode only)
+            if ($IsAggressive -and $lidClosed -and $isOnBattery -and ($currentTemp -ge ($BagDetectionTemp - 10))) {
+                $bagDetected = $true
+                $reason = "Lid Closed + On Battery + Temp $currentTemp C"
+            }
+            # Scenario 3: Rapid temperature spike on battery (something is very wrong)
+            if ($isOnBattery -and $isSpiking) {
+                $bagDetected = $true
+                $reason = "Rapid Temp Spike on Battery (+$([math]::Round($degPerMin, 1)) C/min)"
+            }
+
+            if ($bagDetected) {
+                Write-Log "CRITICAL: BAG OVERHEAT DETECTED! ($reason). Emergency shutdown!" "CRITICAL"
                 
-                # API Call: SetSuspendState(PowerState state, bool force, bool disableWakeEvent)
-                [System.Windows.Forms.Application]::SetSuspendState([System.Windows.Forms.PowerState]::Suspend, $false, $false)
-                
-                # Execution reaches here ONLY AFTER the system wakes back up
-                Write-Log "System Resumed from Suspend. Cooling buffer active (120s)." "INFO"
+                if ($ForceHibernateInBag) {
+                    Write-Log "Using HIBERNATE (prevents accidental wake in bag)." "CRITICAL"
+                    & powercfg /hibernate on 2>$null
+                    [System.Windows.Forms.Application]::SetSuspendState(
+                        [System.Windows.Forms.PowerState]::Hibernate, $true, $false
+                    )
+                } else {
+                    Write-Log "Forcing SLEEP (force=true to override apps)." "CRITICAL"
+                    [System.Windows.Forms.Application]::SetSuspendState(
+                        [System.Windows.Forms.PowerState]::Suspend, $true, $false
+                    )
+                }
                 Start-Sleep -Seconds 120
+                $global:TempHistory = @()
+                continue
             }
-        } else {
-            # Critical: If sensor fails, check if OHM crashed and restart it
-            Ensure-OpenHardwareMonitor
-            Write-Log "Sensor Error: Unable to read thermal data. Ensure OpenHardwareMonitor is running." "ERROR"
-            Start-Sleep -Seconds 10
+        } catch {}
+        
+        # Track temperature history for spike detection (rolling window ~1 minute)
+        $maxHistorySize = [math]::Ceiling(60 / $CheckInterval)
+        $global:TempHistory += $currentTemp
+        if ($global:TempHistory.Count -gt $maxHistorySize) {
+            $global:TempHistory = $global:TempHistory[($global:TempHistory.Count - $maxHistorySize)..($global:TempHistory.Count - 1)]
+        }
+        
+        # --- END BAG PROTECTION SYSTEM ---
+
+        # Visual feedback for high but not yet critical temp
+        if ($currentTemp -ge ($Threshold - 5)) {
+            Write-Log "System Warming Up: Current temperature is $currentTemp C" "WARN"
+        }
+
+        # Threshold Violation Logic
+        if ($currentTemp -ge $Threshold) {
+            Write-Log "CRITICAL: Hardware Overheat Detected! ($currentTemp C)" "CRITICAL"
+            Write-Log "Executing System Suspend to protect components..." "CRITICAL"
+            [System.Windows.Forms.Application]::SetSuspendState([System.Windows.Forms.PowerState]::Suspend, $false, $false)
+            Write-Log "System Resumed from Suspend. Cooling buffer active (120s)." "INFO"
+            Start-Sleep -Seconds 120
         }
         
         Start-Sleep -Seconds $CheckInterval

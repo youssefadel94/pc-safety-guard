@@ -14,3 +14,21 @@
 [2026-02-16 21:02:55] [ERROR] Sensor Error: Unable to read thermal data. Ensure OpenHardwareMonitor is running.
 [2026-02-16 21:03:15] [ERROR] Sensor Error: Unable to read thermal data. Ensure OpenHardwareMonitor is running.
 [2026-02-16 21:03:35] [ERROR] Sensor Error: Unable to read thermal data. Ensure OpenHardwareMonitor is running.
+[2026-02-16 21:19:10] [INFO] ====================================================
+[2026-02-16 21:19:10] [INFO] Thermal Guardian v2.0 - Bootstrapping Service
+[2026-02-16 21:19:10] [INFO] Process ID: 24152
+[2026-02-16 21:19:10] [INFO] Protection Mode: AGGRESSIVE (Bag Protection ON)
+[2026-02-16 21:19:10] [INFO] Target Threshold: 80 Celsius
+[2026-02-16 21:19:10] [INFO] Bag Detection Temp: 60 Celsius (on battery)
+[2026-02-16 21:19:10] [INFO] Polling Frequency: Every 8 seconds
+[2026-02-16 21:19:10] [INFO] Spike Detection: Enabled (trigger at +8C/min)
+[2026-02-16 21:19:10] [INFO] Hibernate in Bag: YES (harder to accidentally wake)
+[2026-02-16 21:19:15] [INFO] INITIAL CHECK: System temperature is 44 C (Sensor: OpenHardwareMonitor)
+[2026-02-16 21:19:32] [ERROR] Sensor Error: Unable to read thermal data. Ensure OpenHardwareMonitor is running.
+[2026-02-16 21:19:59] [ERROR] Sensor Error: Unable to read thermal data. Ensure OpenHardwareMonitor is running.
+[2026-02-16 21:20:17] [ERROR] Sensor Error: Unable to read thermal data. Ensure OpenHardwareMonitor is running.
+[2026-02-16 21:20:53] [INFO] HEARTBEAT: System temperature is 46 C (Sensor: OpenHardwareMonitor)
+[2026-02-16 21:21:18] [ERROR] Sensor Error: Unable to read thermal data. Ensure OpenHardwareMonitor is running.
+[2026-02-16 21:21:36] [ERROR] Sensor Error: Unable to read thermal data. Ensure OpenHardwareMonitor is running.
+[2026-02-16 21:21:54] [ERROR] Runtime Exception: Cannot convert 'System.Object[]' to the type 'System.String' required by parameter 'ChildPath'. Specified method is not supported.
+[2026-02-16 21:21:54] [INFO] Thermal Guardian Service safely terminated.
