@@ -35,7 +35,7 @@
 1. When you click **Install**, the script registers a scheduled task called `ThermalGuardian` in Windows.
 2. This task starts `thermal_guardian.ps1` silently in the background every time you log in.
 3. The script continuously monitors your CPU temp (checked every 10 seconds).
-4. If temp exceeds **85°C**, it forces the PC to **Sleep**.
+4. If CPU temp exceeds **90°C**, it forces the PC to **Sleep**.
 
 ---
 

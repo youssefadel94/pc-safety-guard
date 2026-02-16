@@ -51,7 +51,7 @@ try {
         if ($kelvin -gt 273) {
              Write-Host "[SUCCESS] PerfCounter (Native): $($kelvin - 273.15) C" -ForegroundColor Green 
         } else {
-             Write-Host "[FAIL] PerfCounter found but value reasonable ($kelvin - 273.15 C)" -ForegroundColor Yellow 
+             Write-Host "[FAIL] PerfCounter returned sub-zero value ($($kelvin - 273.15) C). Sensor unreliable." -ForegroundColor Yellow 
         }
     } else {
         Write-Host "[FAIL] PerfCounter (Native) not found." -ForegroundColor DarkGray
@@ -82,9 +82,9 @@ try {
 # Check 5: Deep WMI Search
 Write-Host "      > Searching root/wmi for *Thermal* classes..." -ForegroundColor Gray
 try {
-    $wmiClasses = Get-WmiObject -Namespace root/wmi -List | Where-Object { $_.Name -like "*Thermal*" }
+    $wmiClasses = Get-CimClass -Namespace root/wmi -ErrorAction SilentlyContinue | Where-Object { $_.CimClassName -like "*Thermal*" }
     foreach ($class in $wmiClasses) {
-        $data = Get-WmiObject -Namespace root/wmi -Class $class.Name -ErrorAction SilentlyContinue
+        $data = Get-CimInstance -Namespace root/wmi -ClassName $class.CimClassName -ErrorAction SilentlyContinue
         if ($data) {
              # Try to find a property that looks like temperature
              $props = $data | Get-Member -MemberType Property | Where-Object { $_.Name -match "Temp" }
@@ -116,5 +116,17 @@ try {
 } finally {
     Write-Host ""
     Write-Host "Debugger Session Ended." -ForegroundColor Cyan
+    Write-Host ""
+    
+    # Offer to restart protection since we stopped it at the beginning
+    $restart = Read-Host "Restart background protection? (Y/N) [Y]"
+    if ($restart -ne 'N') {
+        try {
+            Start-ScheduledTask -TaskName $TaskName -ErrorAction Stop
+            Write-Host "Protection restarted successfully." -ForegroundColor Green
+        } catch {
+            Write-Host "Could not restart. Use the Menu -> [1] to reinstall." -ForegroundColor Yellow
+        }
+    }
     Read-Host "Press Enter to close this window..."
 }

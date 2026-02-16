@@ -16,11 +16,11 @@
 
 .EXAMPLE
     .\thermal_guardian.ps1
-    Starts the monitor with default settings (85C threshold, 10s check interval).
+    Starts the monitor with default settings (90C threshold, 10s check interval).
 #>
 
 # --- CONFIGURATION & CONSTANTS ---
-$Threshold = 85           
+$Threshold = 90           
 $CheckInterval = 10       
 $MaxLogSizeBytes = 1MB     # Log rotation trigger
 
@@ -100,7 +100,10 @@ function Get-Temperature {
         if ($probe) {
             # Some probes return 0 or null even if object exists
             if ($probe.CurrentReading -gt 0) {
-                $result.Temp = $probe.CurrentReading
+                # MSDN: CurrentReading is in tenths of degrees Celsius
+                $reading = $probe.CurrentReading
+                if ($reading -gt 200) { $reading = $reading / 10 }  # Convert tenths to whole degrees
+                $result.Temp = $reading
                 $result.Method = "Legacy Probe"
                 return $result
             }
@@ -126,12 +129,18 @@ function Get-Temperature {
     try {
         $ohmSensors = Get-CimInstance -Namespace root/OpenHardwareMonitor -ClassName Sensor -ErrorAction SilentlyContinue
         if ($ohmSensors) {
-            # BROADER FILTER: Take max of ANY temperature sensor (CPU, GPU, Package, etc.)
-            # This ensures we catch sensors named "Tdie", "Package", "Core", etc.
-            $allTemps = $ohmSensors | Where-Object { $_.SensorType -eq 'Temperature' } | Select-Object -ExpandProperty Value
+            # SMART FILTER: Prioritize CPU/Package sensors. Fall back to all sensors if no CPU found.
+            $cpuTemps = $ohmSensors | Where-Object { 
+                $_.SensorType -eq 'Temperature' -and 
+                ($_.Name -match 'CPU|Core|Package|Tctl|Tdie|CCD') 
+            } | Select-Object -ExpandProperty Value
+            
+            $allTemps = if ($cpuTemps) { $cpuTemps } else {
+                $ohmSensors | Where-Object { $_.SensorType -eq 'Temperature' } | Select-Object -ExpandProperty Value
+            }
             
             if ($allTemps) {
-                # Get the highest temperature found anywhere in the system
+                # Get the highest CPU temperature (or highest system temp as fallback)
                 $maxTemp = ($allTemps | Measure-Object -Maximum).Maximum
                 
                 # Filter out obvious bugs (0C or unrealistic >150C)
@@ -215,17 +224,16 @@ function Ensure-OpenHardwareMonitor {
             $ohmDir = Split-Path $p -Parent
             $proc = Start-Process -FilePath $p -WorkingDirectory $ohmDir -WindowStyle Minimized -PassThru
             
-            # Success - Reset fail counter
-            $global:OHMFailCount = 0
-            
             # Wait for it to settle (prevents 'not ready' crashes)
             Start-Sleep -Seconds 8 
             
-            # Verify it stayed alive
+            # Verify it stayed alive BEFORE resetting the counter
             if ($proc.HasExited) {
-                # It died
                 $global:OHMFailCount++
-                Write-Log "OpenHardwareMonitor crashed immediately." "ERROR"
+                Write-Log "OpenHardwareMonitor crashed immediately (Fail $($global:OHMFailCount)/3)." "ERROR"
+            } else {
+                # Only reset counter on confirmed success
+                $global:OHMFailCount = 0
             }
             return
         }
@@ -257,7 +265,7 @@ try {
             # --- NEW SAFETY FEATURE: Lid Closed + Unplugged = SLEEP ---
             # This prevents the laptop from waking up in a bag and overheating.
             try {
-                $powerStatus = Get-WmiObject -Class Win32_Battery -ErrorAction SilentlyContinue
+                $powerStatus = Get-CimInstance -ClassName Win32_Battery -ErrorAction SilentlyContinue
                 
                 # Simple Check: Is AC Power Offline? (BatteryStatus 1 = Discharging)
                 # If the temp is already high (> Threshold - 15) AND we are on Battery, force sleep.

@@ -19,7 +19,7 @@ Write-Host "        THERMAL GUARDIAN INSTALLER" -ForegroundColor Cyan
 Write-Host "====================================================" -ForegroundColor Cyan
 
 # Define the action (using wscript to run the vbs silently)
-$action = New-ScheduledTaskAction -Execute "wscript.exe" -Argument "`"/B`" `"$LauncherPath`""
+$action = New-ScheduledTaskAction -Execute "wscript.exe" -Argument "`"$LauncherPath`""
 
 # Define the trigger (at logon)
 $trigger = New-ScheduledTaskTrigger -AtLogOn
@@ -64,7 +64,7 @@ Write-Host ""
 Write-Host "SUCCESS: Thermal Guardian has been installed and STARTED." -ForegroundColor Green
 Write-Host "It is now running in the background." -ForegroundColor Green
 Write-Host ""
-Write-Host "You can monitor live activity using 'VIEW_LIVE_LOG.bat'." -ForegroundColor Yellow
+Write-Host "You can monitor live activity using the Menu -> [2] View Live Log." -ForegroundColor Yellow
 Write-Host "====================================================" -ForegroundColor Cyan
 Write-Host ""
 Read-Host "Installation Complete. Press Enter to exit"
